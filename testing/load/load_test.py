@@ -17,7 +17,8 @@ from typing import Any, Dict, List
 
 import httpx
 
-OUT_PATH = Path(r"d:\PDD\RechargeME\testing\reports\load_test_results.json")
+REPO_ROOT = Path(__file__).resolve().parents[2]
+OUT_PATH = REPO_ROOT / "testing" / "reports" / "load_test_results.json"
 
 ENDPOINTS = [
     ("GET /api/health", "/api/health", 0.35),

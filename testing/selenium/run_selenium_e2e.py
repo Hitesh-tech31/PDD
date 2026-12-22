@@ -20,7 +20,7 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
 
-REPO_ROOT = Path(r"d:\PDD\RechargeME")
+REPO_ROOT = Path(__file__).resolve().parents[2]
 BACKEND_ROOT = REPO_ROOT / "backend"
 SHOT_DIR = REPO_ROOT / "testing" / "reports" / "selenium_screenshots"
 OUT_PATH = REPO_ROOT / "testing" / "reports" / "selenium_results.json"

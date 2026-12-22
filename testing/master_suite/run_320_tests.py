@@ -26,7 +26,7 @@ from fastapi import HTTPException
 from httpx import ASGITransport, AsyncClient
 from pydantic import ValidationError
 
-REPO_ROOT = Path(r"d:\PDD\RechargeME")
+REPO_ROOT = Path(__file__).resolve().parents[2]
 BACKEND_ROOT = REPO_ROOT / "backend"
 FRONTEND_ROOT = REPO_ROOT / "frontend"
 MOBILE_ROOT = REPO_ROOT / "mobile"

@@ -18,7 +18,8 @@ from openpyxl.chart.label import DataLabelList
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
-REPORTS_DIR = Path(r"d:\PDD\RechargeME\testing\reports")
+REPO_ROOT = Path(__file__).resolve().parents[2]
+REPORTS_DIR = REPO_ROOT / "testing" / "reports"
 MASTER_JSON = REPORTS_DIR / "master_suite_results.json"
 SELENIUM_JSON = REPORTS_DIR / "selenium_results.json"
 LOAD_JSON = REPORTS_DIR / "load_test_results.json"

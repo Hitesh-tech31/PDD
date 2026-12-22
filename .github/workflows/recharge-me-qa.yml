@@ -1,0 +1,148 @@
+name: RechargeMe QA, E2E & Load Tests
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qa-and-load-suite:
+    name: Full QA · Selenium E2E · Mobile API · Load (300 VU)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ping:1}).ok'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      MONGODB_URI: mongodb://127.0.0.1:27017
+      DATABASE_NAME: recharge_me_ci
+      ENVIRONMENT: development
+      JWT_SECRET_KEY: ci-ephemeral-secret-key-for-github-actions-tests-only-987654321
+      JWT_ALGORITHM: HS256
+      FRONTEND_URL: http://localhost:5173
+      ALLOWED_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+      RATE_LIMIT_ENABLED: "false"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install backend & QA dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r backend/requirements.txt selenium openpyxl
+
+      - name: Install frontend dependencies & build production bundle
+        working-directory: frontend
+        run: |
+          npm ci
+          echo "VITE_API_BASE_URL=http://localhost:8000/api" > .env
+          npm run build
+
+      - name: Start FastAPI backend & React preview server
+        run: |
+          cd backend
+          uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2 > /tmp/backend.log 2>&1 &
+          cd ../frontend
+          npx vite preview --host 0.0.0.0 --port 5173 --strictPort > /tmp/frontend.log 2>&1 &
+
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8000/api/health > /dev/null && curl -sf http://127.0.0.1:5173 > /dev/null; then
+              echo "Backend & Frontend are healthy!"
+              curl -s http://127.0.0.1:8000/api/health
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "=== BACKEND LOG ===" && cat /tmp/backend.log
+          echo "=== FRONTEND LOG ===" && cat /tmp/frontend.log
+          exit 1
+
+      - name: Run Report 1 — Master QA Suite (359+ cases)
+        run: |
+          python testing/master_suite/run_320_tests.py
+
+      - name: Run Report 2 — Selenium Headless Chrome Web E2E
+        run: |
+          python testing/selenium/run_selenium_e2e.py
+
+      - name: Run Report 3 — Mobile Appium Suite Checks & Mobile API E2E
+        run: |
+          python testing/mobile_api_e2e/run_mobile_api_checks.py
+
+      - name: Run Report 4 — Baseline Load Test (300 VUs · 60s)
+        run: |
+          python testing/load/load_test.py --target http://127.0.0.1:8000 --vus 300 --duration 60 --think-ms 1000
+
+      - name: Generate Excel Workbooks & GitHub Step Summary Tables
+        if: always()
+        run: |
+          python testing/reports/generate_excel_report.py
+          python testing/reports/generate_ci_reports.py
+
+      - name: Upload Artifact 1 — Master QA Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 1-RechargeMe-Master-QA-Report
+          path: |
+            testing/reports/artifacts/1-master/
+            testing/reports/RechargeMe_Test_Report.xlsx
+            testing/reports/RechargeMe_Test_Summary.md
+          retention-days: 30
+
+      - name: Upload Artifact 2 — Web Selenium E2E Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 2-RechargeMe-Web-E2E-Report
+          path: |
+            testing/reports/artifacts/2-web-e2e/
+            testing/reports/selenium_screenshots/
+          retention-days: 30
+
+      - name: Upload Artifact 3 — Mobile Appium & API Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 3-RechargeMe-Mobile-Appium-Report
+          path: |
+            testing/reports/artifacts/3-mobile-appium/
+          retention-days: 30
+
+      - name: Upload Artifact 4 — Baseline Load Report (300 VU)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 4-RechargeMe-Baseline-Load-Report
+          path: |
+            testing/reports/artifacts/4-load/
+          retention-days: 30
