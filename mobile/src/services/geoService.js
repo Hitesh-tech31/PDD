@@ -1,0 +1,22 @@
+import api from './api';
+
+export const geoService = {
+  async search(query, limit = 5) {
+    const { data } = await api.get('/geo/search', { params: { q: query, limit } });
+    return data;
+  },
+  async reverse(lat, lng) {
+    const { data } = await api.get('/geo/reverse', { params: { lat, lng } });
+    return data;
+  },
+  async ipLocate() {
+    const { data } = await api.get('/geo/ip-locate');
+    return data;
+  },
+  async route({ fromLat, fromLng, chargerId }) {
+    const { data } = await api.get('/geo/route', {
+      params: { from_lat: fromLat, from_lng: fromLng, charger_id: chargerId },
+    });
+    return data;
+  },
+};

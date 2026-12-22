@@ -1,0 +1,1 @@
+"""RechargeMe FastAPI Backend Application."""

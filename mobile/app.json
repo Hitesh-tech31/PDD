@@ -1,0 +1,47 @@
+{
+  "expo": {
+    "name": "RechargeMe",
+    "slug": "rechargeme",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "rechargeme",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0F172A"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.rechargeme.app",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "RechargeMe uses your location to find nearby chargers and power banks and place your charger pin accurately."
+      }
+    },
+    "android": {
+      "package": "com.rechargeme.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#10B981"
+      },
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
+      ]
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "RechargeMe uses your location to discover nearby chargers and power banks."
+        }
+      ],
+      "expo-status-bar"
+    ],
+    "extra": {
+      "apiBaseUrl": "http://192.168.1.11:8000/api"
+    }
+  }
+}
