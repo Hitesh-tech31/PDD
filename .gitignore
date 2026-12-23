@@ -43,3 +43,10 @@ mobile/dist/
 .DS_Store
 Thumbs.db
 *.log
+
+# Generated QA / test reports & screenshots (created live in GitHub Actions)
+testing/reports/*.xlsx
+testing/reports/*.json
+testing/reports/*.md
+testing/reports/artifacts/
+testing/reports/selenium_screenshots/

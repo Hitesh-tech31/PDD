@@ -431,11 +431,12 @@ def main() -> None:
     lat = load["latency"]
     succ_rate = round((load["successful_requests"] / load["total_requests"]) * 100.0, 2) if load["total_requests"] else 0.0
     deploy_badge = "🟢 DEPLOYABLE (READY)" if grand_fail == 0 else "🟡 REVIEW REQUIRED"
+    run_source = "GitHub Actions CI (live run)" if os.environ.get("GITHUB_ACTIONS") == "true" else "Local run"
 
     lines: List[str] = [
         "## RechargeMe — Automated QA & 4 Separate Deliverable Reports",
         "",
-        f"**Deployable Status:** {deploy_badge} &nbsp;|&nbsp; **Executed:** `{time.strftime('%Y-%m-%d %H:%M:%S UTC', time.gmtime())}` &nbsp;|&nbsp; **Total Executed:** `{grand_pass}/{grand_total} Passed`",
+        f"**Executed By:** {run_source} &nbsp;|&nbsp; **Deployable Status:** {deploy_badge} &nbsp;|&nbsp; **Timestamp:** `{time.strftime('%Y-%m-%d %H:%M:%S UTC', time.gmtime())}` &nbsp;|&nbsp; **Total Executed:** `{grand_pass}/{grand_total} Passed`",
         "",
         "### 4 Separate Reports Generated (Downloadable Individually Below in Artifacts)",
         "",
@@ -485,23 +486,15 @@ def main() -> None:
         f"| Success / Error Rate | {succ_rate:.2f}% ({load['failed_requests']} errors, {load['error_rate_pct']:.2f}%) |",
         "",
         "<details>",
-        f"<summary><strong>Report 1A — Core Backend, Security & API Cases ({p1a}/{t1a} Passed)</strong></summary>",
+        f"<summary><strong>Report 1 — Master QA Suite: Unit, Validation, Functional, UI/UX & Deployment ({p1a + p1b}/{t1a + t1b} Passed)</strong></summary>",
         "",
-        _md_cases_table(cases_1a),
+        _md_cases_table(cases_1a + cases_1b),
         "",
-        "> Included in artifact **`1-RechargeMe-Master-QA-Report`** (`RechargeMe_Master_QA_Report.xlsx`).",
+        "> Download Excel report from artifact **`1-RechargeMe-Master-QA-Report`** (`RechargeMe_Master_QA_Report.xlsx`).",
         "</details>",
         "",
         "<details>",
-        f"<summary><strong>Report 1B — Frontend UI/UX & Component Contracts ({p1b}/{t1b} Passed)</strong></summary>",
-        "",
-        _md_cases_table(cases_1b),
-        "",
-        "> Included in artifact **`1-RechargeMe-Master-QA-Report`** (`RechargeMe_Master_QA_Report.xlsx`).",
-        "</details>",
-        "",
-        "<details>",
-        f"<summary><strong>Report 2 — Selenium Headless Chrome Web E2E & UI/UX Cases ({p2}/{t2} Passed)</strong></summary>",
+        f"<summary><strong>Report 2 — Selenium Headless Chrome Web E2E ({p2}/{t2} Passed)</strong></summary>",
         "",
         _md_cases_table(selenium["cases"]),
         "",
@@ -509,7 +502,7 @@ def main() -> None:
         "</details>",
         "",
         "<details>",
-        f"<summary><strong>Report 3 — Mobile Appium & API E2E Cases ({p3}/{t3} Passed)</strong></summary>",
+        f"<summary><strong>Report 3 — Mobile Appium Specs & API E2E ({p3}/{t3} Passed)</strong></summary>",
         "",
         "> *Note: Executes Node.js Appium spec syntax/config checks plus the live Mobile REST API E2E journey on Ubuntu CI (no Android emulator attached on runner).*",
         "",
@@ -522,17 +515,6 @@ def main() -> None:
         f"<summary><strong>Report 4 — Baseline Load & Endpoint SLA Checks ({load['virtual_users']} VUs · {load['duration_target_sec']}s) ({p4}/{t4} Passed)</strong></summary>",
         "",
         _md_cases_table(load_checks),
-        "",
-        "#### Per-Endpoint Breakdown",
-        "",
-        "| Endpoint | Requests | RPS | Error % | Min (ms) | Avg (ms) | P95 (ms) | Max (ms) |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|",
-    ])
-    for ep in load["endpoints"]:
-        lines.append(
-            f"| `{ep['endpoint']}` | {ep['requests']} | {ep['rps']} | {ep['error_rate_pct']}% | {ep['min_ms']} | {ep['avg_ms']} | {ep['p95_ms']} | {ep['max_ms']} |"
-        )
-    lines.extend([
         "",
         "> Download full 5-second time-series Excel chart report from artifact **`4-RechargeMe-Baseline-Load-Report`** (`RechargeMe_Baseline_Load_Report.xlsx`).",
         "</details>",
