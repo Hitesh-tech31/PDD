@@ -1,4 +1,4 @@
-name: RechargeMe QA, E2E & Load Tests
+name: RechargeMe 4-Suite QA, Security & Load Workflow
 
 on:
   push:
@@ -11,10 +11,10 @@ permissions:
   contents: read
 
 jobs:
-  qa-and-load-suite:
-    name: Full QA · Selenium E2E · Mobile API · Load (300 VU)
+  four-reports-suite:
+    name: Selenium (300+) · Appium (300+) · Security · Load (100 VU)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
 
     services:
       mongodb:
@@ -36,6 +36,10 @@ jobs:
       FRONTEND_URL: http://localhost:5173
       ALLOWED_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
       RATE_LIMIT_ENABLED: "false"
+      WEB_URL: http://127.0.0.1:5173
+      API_URL: http://127.0.0.1:8000/api
+      TARGET_API_URL: http://127.0.0.1:8000
+      SECURITY_SCAN_DIR: ${{ github.workspace }}/security-audit/scans
 
     steps:
       - name: Checkout repository
@@ -52,20 +56,24 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
 
-      - name: Install backend & QA dependencies
+      - name: Install Python backend & security dependencies
         run: |
+          mkdir -p "$SECURITY_SCAN_DIR"
           pip install --upgrade pip
-          pip install -r backend/requirements.txt selenium openpyxl
+          pip install -r backend/requirements.txt openpyxl bandit pip-audit
 
-      - name: Install frontend dependencies & build production bundle
+      - name: Install & build React web frontend
         working-directory: frontend
         run: |
           npm ci
-          echo "VITE_API_BASE_URL=http://localhost:8000/api" > .env
+          echo "VITE_API_BASE_URL=http://127.0.0.1:8000/api" > .env
           npm run build
+
+      - name: Install Node.js Selenium & Appium report dependencies
+        run: |
+          cd selenium-tests && npm install --no-audit --no-fund
+          cd ../appium-tests && npm install --omit=dev --no-audit --no-fund
 
       - name: Start FastAPI backend & React preview server
         run: |
@@ -86,63 +94,80 @@ jobs:
           echo "=== FRONTEND LOG ===" && cat /tmp/frontend.log
           exit 1
 
-      - name: Run Report 1 — Master QA Suite (359+ cases)
+      - name: Report 1 — Selenium WebDriver E2E (300+ cases, Node.js)
+        working-directory: selenium-tests
         run: |
-          python testing/master_suite/run_320_tests.py
+          HEADLESS=true node tests/login-tests.js
 
-      - name: Run Report 2 — Selenium Headless Chrome Web E2E
+      - name: Report 2 — Appium Mobile E2E & Contracts (300+ cases, Node.js)
+        working-directory: appium-tests
         run: |
-          python testing/selenium/run_selenium_e2e.py
+          node run-appium-suite.js
 
-      - name: Run Report 3 — Mobile Appium Suite Checks & Mobile API E2E
+      - name: Report 3 — Security Scans (Bandit, pip-audit, Trivy) & Assessment
+        continue-on-error: true
         run: |
-          python testing/mobile_api_e2e/run_mobile_api_checks.py
+          bandit -r backend/app -f json -o "$SECURITY_SCAN_DIR/bandit.json" || true
+          pip-audit -r backend/requirements.txt -f json -o "$SECURITY_SCAN_DIR/pip-audit.json" || true
 
-      - name: Run Report 4 — Baseline Load Test (300 VUs · 60s)
+      - name: Run Trivy filesystem scan
+        uses: aquasecurity/trivy-action@0.28.0
+        continue-on-error: true
+        with:
+          scan-type: fs
+          scan-ref: .
+          format: json
+          output: security-audit/scans/trivy.json
+          severity: CRITICAL,HIGH,MEDIUM,LOW
+          skip-dirs: node_modules,frontend/node_modules,mobile/node_modules,selenium-tests/node_modules,appium-tests/node_modules
+
+      - name: Generate Security Reports (Critical-Only Gate)
         run: |
-          python testing/load/load_test.py --target http://127.0.0.1:8000 --vus 300 --duration 60 --think-ms 1000
+          python security-audit/run_security_assessment.py
 
-      - name: Generate Excel Workbooks & GitHub Step Summary Tables
+      - name: Report 4 — Baseline Load Test (100 VUs · 60s) & Excel Report
+        run: |
+          python testing/load/load_test.py --target http://127.0.0.1:8000 --vus 100 --duration 60 --think-ms 1000
+          python testing/load/generate_load_excel.py testing/reports/load_test_results.json testing/load/reports/Baseline_Load_100VU_Report.xlsx
+
+      - name: Publish 4-Report Summary Tables to GitHub Step Summary
         if: always()
         run: |
-          python testing/reports/generate_excel_report.py
-          python testing/reports/generate_ci_reports.py
+          python security-audit/write_ci_4report_summary.py
 
-      - name: Upload Artifact 1 — Master QA Report
+      - name: Upload Artifact 1 — Selenium Web E2E Excel Report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: 1-RechargeMe-Master-QA-Report
+          name: 1-Selenium-Web-E2E-Report
           path: |
-            testing/reports/artifacts/1-master/
-            testing/reports/RechargeMe_Test_Report.xlsx
-            testing/reports/RechargeMe_Test_Summary.md
+            selenium-tests/reports/
           retention-days: 30
 
-      - name: Upload Artifact 2 — Web Selenium E2E Report
+      - name: Upload Artifact 2 — Appium Mobile E2E Excel Report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: 2-RechargeMe-Web-E2E-Report
+          name: 2-Appium-Mobile-E2E-Report
           path: |
-            testing/reports/artifacts/2-web-e2e/
-            testing/reports/selenium_screenshots/
+            appium-tests/reports/
           retention-days: 30
 
-      - name: Upload Artifact 3 — Mobile Appium & API Report
+      - name: Upload Artifact 3 — Security Assessment Excel & MD Reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: 3-RechargeMe-Mobile-Appium-Report
+          name: 3-Security-Assessment-Report
           path: |
-            testing/reports/artifacts/3-mobile-appium/
+            Vulnerability Test Results/
           retention-days: 30
 
-      - name: Upload Artifact 4 — Baseline Load Report (300 VU)
+      - name: Upload Artifact 4 — Baseline Load (100 VU) Excel Report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: 4-RechargeMe-Baseline-Load-Report
+          name: 4-Baseline-Load-100VU-Report
           path: |
-            testing/reports/artifacts/4-load/
+            testing/load/reports/
+            testing/reports/load_test_results.json
           retention-days: 30

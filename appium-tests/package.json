@@ -1,0 +1,23 @@
+{
+  "name": "rechargeme-appium-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Node.js Appium + WebdriverIO mobile E2E test suite (300+ test cases) for the RechargeMe Expo React Native app with Excel reporting.",
+  "scripts": {
+    "test": "node run-appium-suite.js",
+    "test:appium-device": "wdio run ./wdio.conf.js"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0"
+  },
+  "devDependencies": {
+    "@wdio/cli": "^9.7.0",
+    "@wdio/local-runner": "^9.7.0",
+    "@wdio/mocha-framework": "^9.7.0",
+    "@wdio/spec-reporter": "^9.7.0",
+    "appium": "^2.15.0",
+    "appium-uiautomator2-driver": "^3.9.0",
+    "dotenv": "^16.4.7",
+    "expect-webdriverio": "^5.0.0"
+  }
+}
